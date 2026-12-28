@@ -17,3 +17,15 @@
 .batch-delete-warning h3{margin:0 0 12px;color:#b42318;font-size:1.2rem}
 .batch-delete-details{display:grid;grid-template-columns:minmax(90px,auto) 1fr;gap:8px 18px;padding:14px;background:#fff;border-radius:6px;border:1px solid #efc0bc}
 .batch-delete-details dt{font-weight:600}.batch-delete-details dd{margin:0;overflow-wrap:anywhere}
+
+/* Divisions are independent of batches, using the existing visual system. */
+.batch-top-buttons{display:flex;gap:10px;flex-wrap:wrap}
+.batch-section-heading{font-size:1.25rem;color:#12518c;margin:24px 0 12px}
+.division-hint{color:#526174;margin:0 0 12px}
+.division-status{display:inline-block;border-radius:6px;padding:4px 9px;font-size:.85em;line-height:1.4;font-weight:600}
+.division-available,.division-current{background:#e6f5ea;color:#196534}
+.division-assigned{background:#fff0e5;color:#923900}
+.batch-table tr.division-blocked{background:#f5f6f7;color:#526174}
+.batch-table tr.division-blocked input{cursor:not-allowed}
+#participantsform .division-participant-header,#participantsform .division-participant-cell{min-width:7rem;vertical-align:middle}
+#participantsform .division-participant-label{display:inline-block;background:#e6f5ea;color:#196534;border:1px solid #b5ddc1;border-radius:6px;padding:3px 8px;line-height:1.35;font-weight:600;font-size:.85em;white-space:normal;overflow-wrap:anywhere}

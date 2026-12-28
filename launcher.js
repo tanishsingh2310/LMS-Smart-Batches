@@ -34,12 +34,12 @@
             scheduled = true;
             window.requestAnimationFrame(() => { scheduled = false; update(); });
         }
-        function render(cell, names) {
+        function render(cell, names, kind) {
             cell.textContent = '';
             if (!names.length) { cell.textContent = '—'; return; }
             names.forEach(name => {
                 const label = document.createElement('span');
-                label.className = 'batch-participant-label';
+                label.className = kind + '-participant-label';
                 label.textContent = name;
                 cell.appendChild(label);
             });
@@ -52,10 +52,12 @@
                 const result = await fetch(endpoint, {method: 'POST', credentials: 'same-origin', body: data, cache: 'no-store'});
                 if (!result.ok) throw new Error('Batch lookup failed');
                 const json = await result.json();
-                if (!json.batches || typeof json.batches !== 'object') throw new Error('Invalid batch response');
-                entries.forEach(({cell, id}) => {
+                if (!json.batches || typeof json.batches !== 'object' || !json.divisions || typeof json.divisions !== 'object') throw new Error('Invalid batch response');
+                entries.forEach(({cell, id, kind}) => {
                     if (!cell.isConnected || cell.dataset.batchUserid !== id) return;
-                    render(cell, Array.isArray(json.batches[id]) ? json.batches[id] : []);
+                    const names = kind === 'division' ? (typeof json.divisions[id] === 'string' ? [json.divisions[id]] : [])
+                        : (Array.isArray(json.batches[id]) ? json.batches[id] : []);
+                    render(cell, names, kind);
                 });
             } catch (error) {
                 entries.forEach(({cell, id}) => {
@@ -83,46 +85,54 @@
                     return Array.from(url.searchParams.entries()).some(([key, value]) => /sort/i.test(key) && value === 'lastaccess');
                 }) || /^last\s+(?:(?:course|site)\s+)?access(?:\s+to\s+course)?$/i.test(cell.textContent.trim());
             }
-            let th = header.querySelector('.batch-participant-header');
-            if (!th) {
-                th = document.createElement('th');
-                th.className = 'header batch-participant-header';
-                th.scope = 'col';
-                th.textContent = 'Batch';
-            }
-            const nativeHeaders = Array.from(header.cells).filter(cell => cell !== th);
+            const kinds = ['division', 'batch'];
+            const nativeHeaders = Array.from(header.cells).filter(cell =>
+                !cell.classList.contains('batch-participant-header') && !cell.classList.contains('division-participant-header'));
             const anchor = nativeHeaders.find(lastAccess);
             const insertionIndex = anchor ? nativeHeaders.indexOf(anchor) : nativeHeaders.length;
-            if (th.parentNode !== header || (anchor ? th.nextElementSibling !== anchor : th !== header.lastElementChild)) {
-                header.insertBefore(th, anchor || null);
+            // Insert in reverse order so both custom columns remain stable before Last access.
+            let beforeHeader = anchor || null;
+            for (const kind of [...kinds].reverse()) {
+                let th = header.querySelector('.' + kind + '-participant-header');
+                if (!th) {
+                    th = document.createElement('th');
+                    th.className = 'header ' + kind + '-participant-header';
+                    th.scope = 'col';
+                    th.textContent = kind === 'division' ? 'Division' : 'Batch';
+                }
+                if (th.parentNode !== header || th.nextElementSibling !== beforeHeader) {
+                    header.insertBefore(th, beforeHeader);
+                }
+                beforeHeader = th;
             }
             const pending = [];
             Array.from(table.tBodies).forEach(body => Array.from(body.rows).forEach(row => {
                 const id = userId(row);
                 if (!id) {
-                    const old = row.querySelector('.batch-participant-cell');
-                    if (old) old.remove();
-                    // Preserve full-width empty-state/separator rows.
+                    row.querySelectorAll('.batch-participant-cell, .division-participant-cell').forEach(cell => cell.remove());
                     if (row.cells.length === 1 && row.cells[0].hasAttribute('colspan')) {
                         if (row.cells[0].colSpan !== header.cells.length) row.cells[0].colSpan = header.cells.length;
                     }
                     return;
                 }
-                let cell = row.querySelector('.batch-participant-cell');
-                if (!cell) {
-                    cell = document.createElement('td');
-                    cell.className = 'cell batch-participant-cell';
-
+                const nativeCells = Array.from(row.cells).filter(cell =>
+                    !cell.classList.contains('batch-participant-cell') && !cell.classList.contains('division-participant-cell'));
+                let beforeCell = nativeCells[insertionIndex] || null;
+                for (const kind of [...kinds].reverse()) {
+                    let cell = row.querySelector('.' + kind + '-participant-cell');
+                    if (!cell) {
+                        cell = document.createElement('td');
+                        cell.className = 'cell ' + kind + '-participant-cell';
+                    }
+                    if (cell.parentNode !== row || cell.nextElementSibling !== beforeCell) {
+                        row.insertBefore(cell, beforeCell);
+                    }
+                    beforeCell = cell;
+                    if (cell.dataset.batchUserid === id) continue;
+                    cell.dataset.batchUserid = id;
+                    cell.textContent = 'Loading…';
+                    pending.push({cell, id, kind});
                 }
-                const nativeCells = Array.from(row.cells).filter(item => item !== cell);
-                const before = nativeCells[insertionIndex] || null;
-                if (cell.parentNode !== row || (before ? cell.nextElementSibling !== before : cell !== row.lastElementChild)) {
-                    row.insertBefore(cell, before);
-                }
-                if (cell.dataset.batchUserid === id) return;
-                cell.dataset.batchUserid = id;
-                cell.textContent = 'Loading…';
-                pending.push({cell, id});
             }));
             // Bound the request size even when the native table is in show-all mode.
             for (let offset = 0; offset < pending.length; offset += 200) {

@@ -47,3 +47,20 @@ function enrol_batches_delete_snapshot(int $courseid, $group, array $members, ar
             (string)$group->name, $assignments, $eligible]), $secret),
     ];
 }
+
+// Active course enrolments only; accept the configured institutional student role
+// when assigned at system level or inherited in the course context.
+function enrol_batches_students($context): array {
+    global $DB;
+    $users = get_enrolled_users($context, '', 0, 'u.*', 'u.id ASC', 0, 0, true);
+    $role = $DB->get_record('role', ['shortname'=>'students']);
+    if (!$role) { return []; }
+    $contexts = array_merge([$context->id], array_map(static function($c) { return $c->id; }, $context->get_parent_contexts()));
+    // Filter role assignments in this course's context chain in one query.
+    list($insql, $params) = $DB->get_in_or_equal($contexts, SQL_PARAMS_NAMED, 'ctx');
+    $params['roleid'] = $role->id;
+    $assigned = $DB->get_records_sql('SELECT DISTINCT userid FROM {role_assignments} WHERE roleid = :roleid AND contextid '.$insql, $params);
+    return array_filter($users, static function($u) use ($assigned) {
+        return isset($assigned[$u->id]) && !$u->deleted && !$u->suspended && !isguestuser($u) && !is_siteadmin($u->id);
+    });
+}

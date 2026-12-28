@@ -12,7 +12,7 @@ class enrol_batches_plugin extends enrol_plugin {
         if ($course->id == SITEID || !enrol_is_enabled('batches') ||
                 !has_capability('enrol/batches:manage', $context) ||
                 !has_capability('moodle/course:viewparticipants', $context)) { return null; }
-        $PAGE->requires->js(new moodle_url('/enrol/batches/launcher.js'));
+        $PAGE->requires->js(new moodle_url('/enrol/batches/launcher.js', ['v'=>2026122800]));
         $button = new enrol_user_button(new moodle_url('/enrol/batches/index.php', ['id'=>$course->id]), get_string('pluginname','enrol_batches'), 'get');
         $button->class .= ' batches-launch';
         return $button;

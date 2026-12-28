@@ -17,22 +17,6 @@ if ($gid && !$group) { throw new invalid_parameter_exception('Invalid batch'); }
 if (!in_array($action, ['', 'create', 'edit', 'save', 'delete', 'confirmdelete'], true) || (in_array($action, ['edit', 'delete', 'confirmdelete'], true) && !$group) || ($action === 'create' && $gid)) {
     throw new invalid_parameter_exception('Invalid action');
 }
-// Active course enrolments only; accept the configured institutional student role
-// when assigned at system level or inherited in the course context.
-function enrol_batches_students($context): array {
-    global $DB;
-    $users = get_enrolled_users($context, '', 0, 'u.*', 'u.id ASC', 0, 0, true);
-    $role = $DB->get_record('role', ['shortname'=>'students']);
-    if (!$role) { return []; }
-    $contexts = array_merge([$context->id], array_map(static function($c) { return $c->id; }, $context->get_parent_contexts()));
-    // Filter role assignments in this course's context chain in one query.
-    list($insql, $params) = $DB->get_in_or_equal($contexts, SQL_PARAMS_NAMED, 'ctx');
-    $params['roleid'] = $role->id;
-    $assigned = $DB->get_records_sql('SELECT DISTINCT userid FROM {role_assignments} WHERE roleid = :roleid AND contextid '.$insql, $params);
-    return array_filter($users, static function($u) use ($assigned) {
-        return isset($assigned[$u->id]) && !$u->deleted && !$u->suspended && !isguestuser($u) && !is_siteadmin($u->id);
-    });
-}
 // All displayed counts refer to currently eligible students, not other users.
 $students = enrol_batches_students($context);
 $confirmation = '';
@@ -168,17 +152,23 @@ if ($action === 'save') {
 $PAGE->set_url($base);
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
-$PAGE->set_title('Batches');
+$PAGE->set_title('Div / Batch');
 $PAGE->set_heading($course->fullname);
-$PAGE->navbar->add('Batches', $base);
-$PAGE->requires->js(new moodle_url('/enrol/batches/manage.js'));
+$PAGE->navbar->add('Div / Batch', $base);
+$PAGE->requires->js(new moodle_url('/enrol/batches/manage.js', ['v'=>2026122800]));
 echo $OUTPUT->header();
 ?>
 <div class="batch-panel">
-<div class="batch-top"><h2><?= $action === 'edit' ? 'Edit batch' : ($action === 'create' ? 'Create batch' : ($action === 'delete' ? 'Delete batch' : 'Batches')) ?></h2>
-<?php if ($action === '') { ?><a class="batch-primary" href="<?=s((new moodle_url($base,['action'=>'create']))->out(false))?>">+ Create batch</a><?php } ?></div>
+<div class="batch-top"><h2><?= $action === 'edit' ? 'Edit batch' : ($action === 'create' ? 'Create batch' : ($action === 'delete' ? 'Delete batch' : 'Div / Batch')) ?></h2>
+<?php if ($action === '') { ?><div class="batch-top-buttons"><a class="batch-primary" href="<?=s((new moodle_url('/enrol/batches/division.php',['id'=>$id,'action'=>'create']))->out(false))?>">+ Create Division</a><a class="batch-primary" href="<?=s((new moodle_url($base,['action'=>'create']))->out(false))?>">+ Create Batch</a></div><?php } ?></div>
 <?php if ($error) { ?><div class="batch-error" role="alert"><?=s($error)?></div><?php } ?>
 <?php if ($action === '') {
+    require_once(__DIR__.'/division_policy.php');
+    $divisionbase = new moodle_url('/enrol/batches/division.php', ['id'=>$id]);
+    enrol_batches_division_list($id, $students, $divisionbase);
+    ?>
+    <h3 class="batch-section-heading">Batches</h3>
+    <?php
     $groups = $DB->get_records('enrol_batches_batch', ['courseid'=>$id], 'name ASC');
     if (!$groups) { ?><div class="batch-empty">There are no batches yet.</div><?php }
     else { ?><div class="batch-scroll"><table class="batch-table"><thead><tr><th>Batch Name</th><th>Students</th><th>Action</th></tr></thead><tbody>

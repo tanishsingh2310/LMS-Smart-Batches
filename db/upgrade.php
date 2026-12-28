@@ -48,5 +48,31 @@ function xmldb_enrol_batches_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026120504, 'enrol', 'batches');
     }
+    if ($oldversion < 2026122800) {
+        $dbman = $DB->get_manager();
+        $division = new xmldb_table('enrol_batches_division');
+        $division->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $division->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $division->add_field('name', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL);
+        $division->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $division->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $division->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $division->add_key('courseid', XMLDB_KEY_FOREIGN, ['courseid'], 'course', ['id']);
+        if (!$dbman->table_exists($division)) { $dbman->create_table($division); }
+
+        $student = new xmldb_table('enrol_batches_divstudent');
+        $student->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $student->add_field('divisionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $student->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $student->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $student->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $student->add_key('divisionid', XMLDB_KEY_FOREIGN, ['divisionid'], 'enrol_batches_division', ['id']);
+        $student->add_key('courseid', XMLDB_KEY_FOREIGN, ['courseid'], 'course', ['id']);
+        $student->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        $student->add_index('courseuser', XMLDB_INDEX_UNIQUE, ['courseid', 'userid']);
+        if (!$dbman->table_exists($student)) { $dbman->create_table($student); }
+        // Existing batch records and native groups are not modified.
+        upgrade_plugin_savepoint(true, 2026122800, 'enrol', 'batches');
+    }
     return true;
 }

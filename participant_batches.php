@@ -23,6 +23,7 @@ if (count($userids) > 200) {
     throw new invalid_parameter_exception('Too many participant rows');
 }
 $labels = [];
+$divisions = [];
 $role = $DB->get_record('role', ['shortname' => 'students'], 'id');
 if ($userids && $role) {
     $contexts = array_merge([$context->id], $context->get_parent_context_ids());
@@ -42,7 +43,21 @@ if ($userids && $role) {
     } finally {
         $records->close();
     }
+    // The same course and student-role constraints apply to the new independent column.
+    $records = $DB->get_recordset_sql("SELECT s.id, s.userid, d.name
+        FROM {enrol_batches_divstudent} s JOIN {enrol_batches_division} d
+          ON d.id = s.divisionid AND d.courseid = s.courseid
+        WHERE s.courseid = :courseid AND s.userid $uidql
+        AND EXISTS (SELECT 1 FROM {role_assignments} ra
+            WHERE ra.userid = s.userid AND ra.roleid = :roleid AND ra.contextid $ctxsql)", $params);
+    try {
+        foreach ($records as $record) {
+            $divisions[$record->userid] = enrol_batches_text($record->name);
+        }
+    } finally {
+        $records->close();
+    }
 }
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-echo json_encode(['batches' => (object)$labels], JSON_INVALID_UTF8_SUBSTITUTE);
+echo json_encode(['batches' => (object)$labels, 'divisions' => (object)$divisions], JSON_INVALID_UTF8_SUBSTITUTE);
